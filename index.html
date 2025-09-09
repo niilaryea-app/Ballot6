@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body { font-family: Arial, sans-serif; }
+      #nameSection { margin-bottom: 20px; }
+      #grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; max-width: 600px; }
+      .tile { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid #ccc; background-color: #add8e6; font-weight: bold; }
+      .taken { background-color: red; cursor: not-allowed; }
+      .selected { background-color: red; }
+    </style>
+  </head>
+  <body>
+    <h2>Balloting System</h2>
+    <div id="nameSection">
+      <p>Enter your name to access the ballots:</p>
+      <input type="text" id="name" placeholder="Your name">
+      <button onclick="submitName()">Enter</button>
+    </div>
+    <div id="grid" style="display: none;"></div>
+    <div id="result" style="margin-top: 20px; font-weight: bold;"></div>
+
+    <script>
+      var userName = '';
+
+      function submitName() {
+        userName = document.getElementById('name').value.trim();
+        if (!userName) {
+          alert('Enter your name.');
+          return;
+        }
+        document.getElementById('result').innerHTML = 'Validating...';
+        google.script.run
+          .withSuccessHandler(loadGrid)
+          .withFailureHandler(showError)
+          .validateName(userName);
+      }
+
+      function loadGrid(response) {
+        if (!response.valid) {
+          document.getElementById('result').innerHTML = response.message;
+          return;
+        }
+        document.getElementById('nameSection').style.display = 'none';
+        document.getElementById('grid').style.display = 'grid';
+        document.getElementById('result').innerHTML = 'Select a tile to reveal your group.';
+        google.script.run.withSuccessHandler(populateGrid).getAllChoices();
+      }
+
+      function populateGrid(choices) {
+        var grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        for (var c of choices) {
+          var tile = document.createElement('div');
+          tile.className = 'tile' + (c.taken ? ' taken' : '');
+          tile.innerHTML = c.id;
+          tile.dataset.id = c.id;
+          if (!c.taken) {
+            tile.onclick = function() { selectTile(this); };
+          }
+          grid.appendChild(tile);
+        }
+      }
+
+      function selectTile(tile) {
+        var id = tile.dataset.id;
+        document.getElementById('result').innerHTML = 'Processing...';
+        google.script.run
+          .withSuccessHandler(function(group) { showGroup(tile, group); })
+          .withFailureHandler(showError)
+          .pickChoice(userName, id);
+      }
+
+      function showGroup(tile, group) {
+        tile.className = 'tile selected';
+        tile.innerHTML = group;
+        tile.onclick = null;
+        document.getElementById('result').innerHTML = 'Success! You are in Group ' + group + '.';
+      }
+
+      function showError(error) {
+        document.getElementById('result').innerHTML = error;
+      }
+    </script>
+  </body>
+</html>
